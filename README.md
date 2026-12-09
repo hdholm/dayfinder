@@ -104,8 +104,9 @@ version needs the class names in the script checked too (the tests will tell you
 ones). The Content-Security-Policy the script sends allows styles only from `cdn.jsdelivr.net`, so
 if you host the stylesheet yourself, change that header as well.
 
-The page is a single stacked column on purpose. Bootstrap 6's alpha has no responsive grid
-classes, and a stack reads the same on a phone and on a desktop.
+The page is a single stacked column on purpose: a stack reads the same on a phone and on a
+desktop, and needs no breakpoint classes. (Bootstrap 6 does have responsive classes, but they put
+the breakpoint first, such as `md:col`, where Bootstrap 5 had `col-md`.)
 
 ## How votes are stored
 
