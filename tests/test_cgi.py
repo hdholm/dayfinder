@@ -148,6 +148,20 @@ check("session lifetime is a week", "Max-Age=604800" in run({"action":"login","n
 check("logged-in page labels the button clearly", "Log Out / Switch User" in run(cookie=run({"action":"login","nickname":"alice","password":"brand new pw 1"})["cookie"])["page"])
 check("fresh schema has no leftover columns", [c[1] for c in con.execute("pragma table_info(users)")]==["nickname","phash"])
 check("preference is one row per person", con.execute("select count(*) from (select nickname from preference group by nickname having count(*)>1)").fetchone()[0]==0)
+
+# Styling: Bootstrap 6 alpha, pinned and integrity-checked; no classes from older versions; one stacked column
+r = run()
+check("login page pins Bootstrap 6.0.0-alpha.2 with an integrity hash",
+      "bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css" in r["page"] and 'integrity="sha384-' in r["page"])
+check("login page uses Bootstrap 6 class names, not 5",
+      "container-xxl" not in r["page"] and "alert-warning" not in r["page"])
+r = run(https=False)
+check("plain-HTTP notice uses the Bootstrap 6 alert classes", 'class="alert theme-warning"' in r["page"])
+tk = run({"action":"login","nickname":"alice","password":"brand new pw 1"})["cookie"]
+pg = run(cookie=tk)["page"]
+check("voting page is a single stacked column (no grid columns)", 'class="col"' not in pg and "Everyone's answers" in pg and "Your answers" in pg)
+check("bars use the Bootstrap 6 foreground color classes", "fg-success" in pg or "fg-warning" in pg or "fg-danger" in pg)
+check("tally table is full width, so the bars have room", 'table table-sm align-middle w-100' in pg)
 print("log file:", os.path.exists(DB+".errors.log"))
 print("FAILURES:", fails)
 sys.exit(1 if fails else 0)

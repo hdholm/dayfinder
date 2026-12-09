@@ -13,9 +13,13 @@ use one of the many scheduling services that exist.
 The story behind it, and a longer walk-through, is in the article
 [Dayfinder: Picking a Day of the Week for a Group](https://holmgrown.com/tsak/articles/dayfinder/).
 
-| First visit | After logging in |
-| --- | --- |
-| ![The login page](docs/dayfinder-login.webp) | ![The voting page](docs/dayfinder-vote.webp) |
+The page you see on your first visit:
+
+![The login page](docs/dayfinder-login.webp)
+
+And after logging in. Here five people have voted, and Wednesday is the obvious winner:
+
+![The voting page](docs/dayfinder-vote.webp)
 
 ## What you need
 
@@ -23,6 +27,7 @@ The story behind it, and a longer walk-through, is in the article
 - Python 3 (tested on 3.11; it uses only the standard library and nothing that was removed in 3.13).
 - A directory the web server's user can write to, because SQLite creates its journal file next to
   the database.
+- Browsers that can reach `cdn.jsdelivr.net`, which serves the stylesheet (see "Styling" below).
 
 ## Standing it up
 
@@ -82,6 +87,25 @@ Edit the defaults near the top of `dayfinder.py`, or use environment variables.
 | `DAYFINDER_DB` | Path to the SQLite database. Created if it is missing. |
 | `DAYFINDER_LOG` | Where tracebacks are appended. Defaults to the database path plus `.errors.log`. |
 | `DAYFINDER_ALLOW_HTTP` | Set to `1` if the server has no HTTPS (see above). |
+
+## Styling
+
+The page is styled with [Bootstrap](https://getbootstrap.com/) **6.0.0-alpha.2**, loaded from the
+jsDelivr CDN so that the script has no files to install. Bootstrap 6 is an alpha release, so the
+script pins that exact version *and* a subresource integrity hash. The browser will only use the
+file if it matches, which means it can't change underneath you. If the CDN can't be reached, or
+you ever need to update, nothing breaks: the page still works, just unstyled, and the bar chart
+loses its colors.
+
+To change versions, edit the `BOOTSTRAP_CSS` and `BOOTSTRAP_SRI` lines near the top of the script.
+The hash is the base64 of the SHA-384 of `dist/css/bootstrap.min.css` from that version's npm
+package. Note that Bootstrap 6 renamed several classes from Bootstrap 5, so a different major
+version needs the class names in the script checked too (the tests will tell you the obvious
+ones). The Content-Security-Policy the script sends allows styles only from `cdn.jsdelivr.net`, so
+if you host the stylesheet yourself, change that header as well.
+
+The page is a single stacked column on purpose. Bootstrap 6's alpha has no responsive grid
+classes, and a stack reads the same on a phone and on a desktop.
 
 ## How votes are stored
 

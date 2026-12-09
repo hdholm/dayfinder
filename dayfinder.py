@@ -44,7 +44,12 @@ NICKNAME_RE = re.compile(r"^[a-z0-9][a-z0-9 ._-]{0,31}$")
 
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 VOTE_LABELS = ("Can't", "Possible", "Good")           # 0, 1, 2
-VOTE_CLASSES = ("table-danger", "table-warning", "table-success")  # red, yellow, green
+
+# Styling: Bootstrap 6 (alpha), pinned to an exact version and checked with a subresource integrity hash,
+# so the file cannot change underneath you.  To update, change both lines; the hash is the base64 of the
+# SHA-384 of dist/css/bootstrap.min.css from the npm package.
+BOOTSTRAP_CSS = "https://cdn.jsdelivr.net/npm/bootstrap@6.0.0-alpha.2/dist/css/bootstrap.min.css"
+BOOTSTRAP_SRI = "sha384-MKn5NWVBEuQXJE7TSKSgPUmMiSCmVTfCsR+VSSeQpHnoyJQZZFn/kBn+Ht5jZDPQ"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -215,11 +220,10 @@ def render_page(conn, user, token, message, show_password_form, action_url):
     w = out.append
     w('<!DOCTYPE html>\n<html lang="en"><head>\n<meta charset="utf-8">\n'
       '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-      '<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" '
-      'rel="stylesheet" integrity="sha384-EVSTQN3/azprG1Anm3QDgpJLIm9Nao0Yz1ztcQTwFspd3yD65VohhpuuCOmLASjC" '
-      'crossorigin="anonymous">\n<title>Choosing a Day</title></head>\n<body>\n'
-      '<div class="container-xxl">\n<div class="row"><div class="col">\n'
-      '<h1 class="text-center">Choosing a Day</h1>\n')
+      '<link href="%s" rel="stylesheet" integrity="%s" crossorigin="anonymous">\n'
+      '<title>Choosing a Day</title></head>\n<body>\n'
+      '<div class="container">\n'
+      '<h1 class="text-center">Choosing a Day</h1>\n' % (BOOTSTRAP_CSS, BOOTSTRAP_SRI))
     w("""<p>Yes this is very ugly, but most of the real bugs are gone.  If you haven't used this yet,
 click "Create User" below and give it a name (first name is fine) and a password to use (at least %d
 characters).  This is just so that we don't accidentally count duplicate votes, and it lets you come
@@ -235,13 +239,13 @@ green, yellow and red per day to show how people are responding.</p>\n""" % MIN_
     if user is None:
         notice = connection_notice()
         if notice:
-            w('<p class="alert alert-warning">%s</p>\n' % e(notice))
+            w('<div class="alert theme-warning" role="alert">%s</div>\n' % e(notice))
         w(form_open)
         w('<p>Nickname: <input type="text" name="nickname" maxlength="32" autocomplete="username"> '
           'Password: <input type="password" name="password" autocomplete="current-password"> '
           '<button type="submit" name="action" value="login">Login</button> '
           '<button type="submit" name="action" value="create">Create User</button></p>\n</form>\n'
-          '</div></div></div></body></html>\n')
+          '</div></body></html>\n')
         return "".join(out)
 
     csrf = '<input type="hidden" name="csrf" value="%s">' % csrf_for(token)
@@ -255,19 +259,20 @@ green, yellow and red per day to show how people are responding.</p>\n""" % MIN_
           'Verify: <input type="password" name="passconfirm" autocomplete="new-password"> %s '
           '<button type="submit" name="action" value="set_password">Submit</button> '
           '<button type="submit" name="action" value="cancel">Cancel</button></p>\n</form>\n'
-          '</div></div></div></body></html>\n' % csrf)
+          '</div></body></html>\n' % csrf)
         return "".join(out)
 
-    w("<h2>Enter your preferences</h2>\n<p>Select which days work best for you.</p>\n"
-      "</div></div>\n")
+    w("<h2>Enter your preferences</h2>\n<p>Select which days work best for you.</p>\n")
     w(form_open)
-    # Tally (left column): one stacked bar per day, red / yellow / green.  Each vote is
-    # one unit wide, and all the bars are as wide as the number of people who have voted,
-    # so they line up.  Drawn as inline SVG: the widths are plain attributes, so no inline
-    # styles (which the Content-Security-Policy above would block) are needed.
+    # Totals: one stacked bar per day, green / yellow / red.  Each vote is one unit wide, and
+    # all the bars are as wide as the number of people who have voted, so they line up.  Drawn
+    # as inline SVG: the widths are plain attributes, so no inline styles (which the
+    # Content-Security-Policy above would block) are needed.  The page is a single stacked
+    # column, with no grid, so it reads the same on a phone and on a desktop.
     counts = tally(conn)
     voters = max(1, max(sum(c) for c in counts.values()))
-    w('<div class="row"><div class="col"><table class="table table-sm align-middle"><tbody>\n')
+    w("<h3>Everyone's answers</h3>\n")
+    w('<table class="table table-sm align-middle w-100"><tbody>\n')
     for day in WEEKDAYS:
         bad, maybe, good = counts[day]
         label = "%s: %d good, %d possible, %d can't" % (day.capitalize(), good, maybe, bad)
@@ -275,18 +280,19 @@ green, yellow and red per day to show how people are responding.</p>\n""" % MIN_
         w('<svg role="img" aria-label="%s" width="100%%" height="22" viewBox="0 0 %d 1" '
           'preserveAspectRatio="none"><title>%s</title>' % (e(label), voters, e(label)))
         x = 0
-        for n, css in ((good, "text-success"), (maybe, "text-warning"), (bad, "text-danger")):
+        for n, css in ((good, "fg-success"), (maybe, "fg-warning"), (bad, "fg-danger")):
             if n:
                 w('<rect class="%s" fill="currentColor" x="%d" y="0" width="%d" height="1"/>' % (css, x, n))
                 x += n
         w('</svg></td><td class="text-nowrap small">%d / %d / %d</td></tr>\n' % (good, maybe, bad))
     w("</tbody></table>\n"
-      '<p class="small">Green / yellow / red: good, possible, can\'t.</p></div>\n')
-    # This person's choices (middle column)
+      '<p class="small">Green / yellow / red: good, possible, can\'t.</p>\n')
+    # This person's choices
     row = conn.execute("SELECT %s FROM preference WHERE nickname=?" % ", ".join(WEEKDAYS),
                        (user,)).fetchone()
     choices = row if row else (1,) * 7
-    w('<div class="col"><table class="table table-striped"><tbody>\n')
+    w("<h3>Your answers</h3>\n")
+    w('<table class="table table-striped"><tbody>\n')
     for i, day in enumerate(WEEKDAYS):
         w("<tr><td>%s</td>" % day.capitalize())
         for value, label in enumerate(VOTE_LABELS):
@@ -294,15 +300,14 @@ green, yellow and red per day to show how people are responding.</p>\n""" % MIN_
             w('<td class="text-nowrap"><input type="radio" id="%s%d" name="%s" value="%d"%s> '
               '<label for="%s%d">%s</label></td>' % (day, value, day, value, checked, day, value, e(label)))
         w("</tr>\n")
-    w('</tbody></table>\n<button type="submit" name="action" value="vote">Submit Answers</button>\n%s</div>\n' % csrf)
-    # Who has voted (right column)
-    w('<div class="col"><p>Votes counted:</p><ul>\n')
+    w('</tbody></table>\n<p><button type="submit" name="action" value="vote">Submit Answers</button>\n%s</p>\n' % csrf)
+    # Who has voted
+    w("<p>Votes counted:</p>\n<ul>\n")
     for (nick,) in conn.execute("SELECT nickname FROM preference ORDER BY nickname"):
         w("<li>%s</li>\n" % e(nick))
-    w("</ul></div></div>\n")
-    w('<div class="row"><div class="col"><br>'
-      '<button type="submit" name="action" value="show_password">Change Password</button> '
-      '<button type="submit" name="action" value="logout">Log Out / Switch User</button></div></div>\n')
+    w("</ul>\n")
+    w('<p><button type="submit" name="action" value="show_password">Change Password</button> '
+      '<button type="submit" name="action" value="logout">Log Out / Switch User</button></p>\n')
     w("</form>\n</div></body></html>\n")
     return "".join(out)
 
